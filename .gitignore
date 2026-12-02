@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.venv/
+
+# Keep licensed image data and generated models out of Git
+/data/**
+!/data/bottle/
+/data/bottle/**
+!/data/bottle/readme.txt
+!/data/bottle/license.txt
+/artifacts/*.joblib

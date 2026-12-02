@@ -1,0 +1,56 @@
+{
+  "dataset_root": "data/bottle",
+  "category_counts": {
+    "train": {
+      "good": 209
+    },
+    "test": {
+      "broken_large": 20,
+      "broken_small": 22,
+      "contamination": 21,
+      "good": 20
+    },
+    "ground_truth": {
+      "broken_large": 20,
+      "broken_small": 22,
+      "contamination": 21
+    }
+  },
+  "total_images_checked": 355,
+  "valid_images": 355,
+  "corrupt_images": [],
+  "exact_duplicate_groups": [],
+  "exact_duplicate_extra_files": 0,
+  "dimension_counts": {
+    "900x900": 355
+  },
+  "file_size_iqr_outliers": {
+    "train": [],
+    "test": [
+      {
+        "path": "data\\bottle\\test\\broken_large\\003.png",
+        "bytes": 488569
+      },
+      {
+        "path": "data\\bottle\\test\\broken_large\\007.png",
+        "bytes": 509912
+      },
+      {
+        "path": "data\\bottle\\test\\broken_large\\010.png",
+        "bytes": 512888
+      }
+    ],
+    "ground_truth": [
+      {
+        "path": "data\\bottle\\ground_truth\\broken_large\\003_mask.png",
+        "bytes": 5787
+      }
+    ]
+  },
+  "notes": [
+    "The training split contains normal images only; defect examples occur in test folders.",
+    "Ground-truth masks exist only for defective test categories.",
+    "File-size IQR flags are review prompts, not proof of bad data.",
+    "Image labels in this MVP come from the test folder names; masks are not used for image-level labels."
+  ]
+}

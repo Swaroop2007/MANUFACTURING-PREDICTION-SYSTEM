@@ -1,0 +1,2 @@
+"""Manufacturing detection project package."""
+

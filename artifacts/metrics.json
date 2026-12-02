@@ -1,0 +1,143 @@
+{
+  "metadata": {
+    "task": "image-level good-versus-defective screening",
+    "positive_label": "defective",
+    "random_state": 42,
+    "training_normal_count": 209,
+    "validation_count": 24,
+    "holdout_count": 59,
+    "validation_source": "labeled images split from supplied MVTec AD test folders",
+    "holdout_source": "separate fixed-seed subset of supplied MVTec AD test folders",
+    "threshold_selection": "validation macro F1; ties prefer higher defect recall"
+  },
+  "methods": {
+    "always_defective_baseline": {
+      "threshold": null,
+      "validation": null,
+      "holdout": {
+        "accuracy": 0.7627118644067796,
+        "macro_f1": 0.4326923076923077,
+        "defect_precision": 0.7627118644067796,
+        "defect_recall": 1.0,
+        "defect_f1": 0.8653846153846154,
+        "specificity": 0.0,
+        "balanced_accuracy": 0.5,
+        "confusion_matrix_labels_normal_defect": [
+          [
+            0,
+            14
+          ],
+          [
+            0,
+            45
+          ]
+        ],
+        "roc_auc": null
+      }
+    },
+    "isolation_forest": {
+      "threshold": -0.07901562299473908,
+      "validation_macro_f1": 0.7,
+      "validation": {
+        "accuracy": 0.8333333333333334,
+        "macro_f1": 0.7,
+        "defect_precision": 0.8181818181818182,
+        "defect_recall": 1.0,
+        "defect_f1": 0.9,
+        "specificity": 0.3333333333333333,
+        "balanced_accuracy": 0.6666666666666666,
+        "confusion_matrix_labels_normal_defect": [
+          [
+            2,
+            4
+          ],
+          [
+            0,
+            18
+          ]
+        ],
+        "roc_auc": 0.7037037037037037
+      },
+      "holdout": {
+        "accuracy": 0.7288135593220338,
+        "macro_f1": 0.5183673469387755,
+        "defect_precision": 0.7735849056603774,
+        "defect_recall": 0.9111111111111111,
+        "defect_f1": 0.8367346938775511,
+        "specificity": 0.14285714285714285,
+        "balanced_accuracy": 0.526984126984127,
+        "confusion_matrix_labels_normal_defect": [
+          [
+            2,
+            12
+          ],
+          [
+            4,
+            41
+          ]
+        ],
+        "roc_auc": 0.7571428571428571
+      }
+    },
+    "one_class_svm": {
+      "threshold": 0.474943077480411,
+      "validation_macro_f1": 0.8991596638655461,
+      "validation": {
+        "accuracy": 0.9166666666666666,
+        "macro_f1": 0.8991596638655461,
+        "defect_precision": 1.0,
+        "defect_recall": 0.8888888888888888,
+        "defect_f1": 0.9411764705882353,
+        "specificity": 1.0,
+        "balanced_accuracy": 0.9444444444444444,
+        "confusion_matrix_labels_normal_defect": [
+          [
+            6,
+            0
+          ],
+          [
+            2,
+            16
+          ]
+        ],
+        "roc_auc": 0.962962962962963
+      },
+      "holdout": {
+        "accuracy": 0.9152542372881356,
+        "macro_f1": 0.8948306595365418,
+        "defect_precision": 1.0,
+        "defect_recall": 0.8888888888888888,
+        "defect_f1": 0.9411764705882353,
+        "specificity": 1.0,
+        "balanced_accuracy": 0.9444444444444444,
+        "confusion_matrix_labels_normal_defect": [
+          [
+            14,
+            0
+          ],
+          [
+            5,
+            40
+          ]
+        ],
+        "roc_auc": 0.9507936507936507
+      }
+    }
+  },
+  "global_feature_deviation_by_label": {
+    "good": {
+      "Grayscale appearance": 0.7043193578720093,
+      "RGB appearance": 0.7221709489822388,
+      "Color and intensity statistics": 1.0261831283569336,
+      "Edge and texture statistics": 0.7510666251182556
+    },
+    "defective": {
+      "Grayscale appearance": 1.5181972980499268,
+      "RGB appearance": 1.610967993736267,
+      "Color and intensity statistics": 1.2900325059890747,
+      "Edge and texture statistics": 2.322244644165039
+    }
+  },
+  "selected_model": "one_class_svm",
+  "selection_metric": "validation macro F1"
+}
