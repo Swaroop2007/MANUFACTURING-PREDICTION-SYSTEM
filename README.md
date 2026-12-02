@@ -11,7 +11,7 @@ The project measures image-level defect detection. It does not identify the exac
 
 ## Dataset
 
-Keep the licensed MVTec AD Bottle files locally in `data/bottle/`:
+The licensed MVTec AD Bottle images and masks are included in `data/bottle/`:
 
 ```text
 data/bottle/
@@ -24,7 +24,7 @@ data/bottle/
 └── ground_truth/
 ```
 
-The dataset is excluded from Git. Keep the dataset's original readme and license with the local data. The included license states Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0); the data must not be used commercially under this license without permission from MVTec Software GmbH. Cite Paul Bergmann, Michael Fauser, David Sattlegger, and Carsten Steger, “A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection,” CVPR 2019. See `data/bottle/readme.txt` and `data/bottle/license.txt` for the supplied notices.
+The dataset is shared under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0); retain these notices and do not use it commercially without permission from MVTec Software GmbH. Cite Paul Bergmann, Michael Fauser, David Sattlegger, and Carsten Steger, “A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection,” CVPR 2019. The supplied notices are `data/bottle/readme.txt` and `data/bottle/license.txt`. The unrelated `data/ai4i2020.csv` file is not part of this project and is excluded from Git.
 
 The image-count check found:
 

@@ -6,10 +6,6 @@ dist/
 *.egg-info/
 .venv/
 
-# Keep licensed image data and generated models out of Git
-/data/**
-!/data/bottle/
-/data/bottle/**
-!/data/bottle/readme.txt
-!/data/bottle/license.txt
+# Keep the unrelated AI4I CSV and generated model out of Git
+/data/ai4i2020.csv
 /artifacts/*.joblib
