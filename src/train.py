@@ -1,9 +1,9 @@
-import json
-from pathlib import Path
+import json  # Write the final metrics in a machine-readable format.
+from pathlib import Path  # Find project files independently of the launch folder.
 
-import joblib
-import numpy as np
-from sklearn.ensemble import IsolationForest
+import joblib  # Save the fitted model bundle for the demo app.
+import numpy as np  # Store labels, scores, and feature matrices.
+from sklearn.ensemble import IsolationForest  # Fit a second one-class anomaly detector.
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -13,19 +13,21 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
-from sklearn.svm import OneClassSVM
+from sklearn.model_selection import train_test_split  # Make repeatable validation and holdout groups.
+from sklearn.preprocessing import StandardScaler  # Put feature columns on comparable scales.
+from sklearn.svm import OneClassSVM  # Fit the other one-class anomaly detector.
 
-from src.features import FEATURE_GROUPS, extract_paths, image_paths
+from src.features import FEATURE_GROUPS, extract_paths, image_paths  # Reuse the project's feature extraction and file discovery.
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "bottle"
-ARTIFACTS = ROOT / "artifacts"
-RANDOM_STATE = 42
+ROOT = Path(__file__).resolve().parents[1]  # Locate the project root from this file.
+DATA = ROOT / "data" / "bottle"  # Point to the included Bottle dataset.
+ARTIFACTS = ROOT / "artifacts"  # Store metrics and the local model here.
+RANDOM_STATE = 42  # Fix random splits and model randomness for repeatability.
 
 
 def metrics(y_true: np.ndarray, y_pred: np.ndarray, scores=None) -> dict:
+    """Return classification measures for the supplied labels and predictions."""
+    # Calculate class-balanced and defect-focused measures for one evaluation split.
     result = {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
@@ -38,6 +40,7 @@ def metrics(y_true: np.ndarray, y_pred: np.ndarray, scores=None) -> dict:
             y_true, y_pred, labels=[0, 1]
         ).tolist(),
     }
+    # ROC AUC needs continuous scores and examples of both classes.
     if scores is not None and len(np.unique(y_true)) == 2:
         result["roc_auc"] = float(roc_auc_score(y_true, scores))
     else:
@@ -46,18 +49,23 @@ def metrics(y_true: np.ndarray, y_pred: np.ndarray, scores=None) -> dict:
 
 
 def choose_threshold(y_true: np.ndarray, scores: np.ndarray) -> tuple[float, float]:
+    """Select the validation threshold that gives the highest macro F1."""
+    # Try thresholds just outside the score range and at every observed score.
     candidates = np.unique(
         np.concatenate([[scores.min() - 1e-8], scores, [scores.max() + 1e-8]])
     )
+    # Initialize the best result so the first candidate can replace it.
     best_threshold = float(candidates[0])
     best_macro_f1 = -1.0
     best_recall = -1.0
     for threshold in candidates:
+        # Predict defective for scores at or above this candidate threshold.
         predictions = (scores >= threshold).astype(int)
         macro_f1 = f1_score(
             y_true, predictions, average="macro", zero_division=0
         )
         defect_recall = recall_score(y_true, predictions, zero_division=0)
+        # Prefer higher macro F1; use defect recall to break equal-score ties.
         if (macro_f1, defect_recall) > (best_macro_f1, best_recall):
             best_threshold = float(threshold)
             best_macro_f1 = float(macro_f1)
@@ -66,12 +74,15 @@ def choose_threshold(y_true: np.ndarray, scores: np.ndarray) -> tuple[float, flo
 
 
 def main() -> None:
+    """Train, compare, select, and save the Bottle anomaly-screening model."""
+    # Learn the normal appearance from the good-only training folder.
     train_good = image_paths(DATA / "train" / "good")
     if len(train_good) < 10:
         raise FileNotFoundError(
             f"Expected normal training images under {DATA / 'train' / 'good'}"
         )
 
+    # Gather labeled test images and encode good as 0, every defect as 1.
     all_test_paths = []
     all_labels = []
     for category_dir in sorted(
@@ -84,6 +95,7 @@ def main() -> None:
     if len(set(all_labels)) != 2:
         raise ValueError("Test folders must contain both good and defective images.")
 
+    # Keep validation and holdout stratified so both retain the class proportions.
     val_paths, holdout_paths, y_val, y_holdout = train_test_split(
         all_test_paths,
         all_labels,
@@ -91,6 +103,7 @@ def main() -> None:
         random_state=RANDOM_STATE,
         stratify=all_labels,
     )
+    # Convert labels to arrays for consistent metric calculations.
     y_val = np.asarray(y_val, dtype=int)
     y_holdout = np.asarray(y_holdout, dtype=int)
 
@@ -99,15 +112,18 @@ def main() -> None:
     print(f"Holdout images: {len(holdout_paths)}")
     print("Extracting image features...")
 
+    # Convert each image split into the same fixed-length numeric feature rows.
     x_train = extract_paths(train_good)
     x_val = extract_paths(val_paths)
     x_holdout = extract_paths(holdout_paths)
 
+    # Fit scaling only on training data to prevent evaluation-set leakage.
     scaler = StandardScaler()
     x_train_scaled = scaler.fit_transform(x_train)
     x_val_scaled = scaler.transform(x_val)
     x_holdout_scaled = scaler.transform(x_holdout)
 
+    # Define two models that learn a boundary around normal training examples.
     candidates = {
         "isolation_forest": IsolationForest(
             n_estimators=200,
@@ -118,6 +134,7 @@ def main() -> None:
         "one_class_svm": OneClassSVM(kernel="rbf", gamma="scale", nu=0.05),
     }
 
+    # Create an output structure that records the split design and methods.
     records = {
         "metadata": {
             "task": "image-level good-versus-defective screening",
@@ -133,17 +150,21 @@ def main() -> None:
         "methods": {},
     }
 
+    # Establish a naive reference that predicts a defect for every holdout image.
     records["methods"]["always_defective_baseline"] = {
         "threshold": None,
         "validation": None,
         "holdout": metrics(y_holdout, np.ones_like(y_holdout)),
     }
 
+    # Train each detector on normal data, select its threshold on validation only.
     fitted = {}
     for name, estimator in candidates.items():
-        estimator.fit(x_train_scaled)
+        estimator.fit(x_train_scaled)  # Learn patterns from normal training images.
+        # Negate scores so larger values consistently mean more anomalous.
         val_scores = -estimator.decision_function(x_val_scaled)
         holdout_scores = -estimator.decision_function(x_holdout_scaled)
+        # Choose the operating threshold from validation labels, never holdout labels.
         threshold, val_macro_f1 = choose_threshold(y_val, val_scores)
 
         records["methods"][name] = {
@@ -162,9 +183,11 @@ def main() -> None:
             "validation_macro_f1": val_macro_f1,
         }
 
+    # Measure descriptive feature distances from the average normal training image.
     normal_center = x_train_scaled.mean(axis=0)
     holdout_deviations = np.abs(x_holdout_scaled - normal_center)
     global_deviation = {}
+    # Summarize those distances separately for the two holdout classes.
     for label, label_name in ((0, "good"), (1, "defective")):
         indices = np.flatnonzero(y_holdout == label)
         global_deviation[label_name] = {
@@ -175,6 +198,7 @@ def main() -> None:
         }
     records["global_feature_deviation_by_label"] = global_deviation
 
+    # Select the model using validation macro F1, breaking ties by defect recall.
     selected_name = max(
         fitted,
         key=lambda name: (
@@ -183,6 +207,7 @@ def main() -> None:
         ),
     )
     selected = fitted[selected_name]
+    # Package everything needed to score new images and show a normal reference.
     bundle = {
         "model_name": selected_name,
         "estimator": selected["estimator"],
@@ -195,10 +220,12 @@ def main() -> None:
         "feature_version": "v1-1844-features",
     }
 
+    # Ensure the output folder exists before saving the model and evaluation file.
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    joblib.dump(bundle, ARTIFACTS / "best_model.joblib")
+    joblib.dump(bundle, ARTIFACTS / "best_model.joblib")  # Save the selected model for app.py.
     records["selected_model"] = selected_name
     records["selection_metric"] = "validation macro F1"
+    # Persist split details, thresholds, and metrics for reports and the demo.
     with (ARTIFACTS / "metrics.json").open("w", encoding="utf-8") as stream:
         json.dump(records, stream, indent=2)
 
