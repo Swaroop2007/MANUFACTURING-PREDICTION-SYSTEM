@@ -5,7 +5,7 @@ from pathlib import Path  # Build paths relative to the project folder.
 
 from PIL import Image  # Verify that image files can be decoded.
 
-from src.features import IMAGE_EXTENSIONS, image_paths  # Reuse the project's image file rules.
+from src.features import image_paths  # Reuse the project's supported-image search.
 
 ROOT = Path(__file__).resolve().parents[1]  # Find the repository root from this module.
 DATA = ROOT / "data" / "bottle"  # Point to the included Bottle dataset.

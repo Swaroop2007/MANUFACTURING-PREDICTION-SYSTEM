@@ -1,15 +1,13 @@
 from pathlib import Path  # Build paths to dataset folders.
 
+from src.features import image_paths  # Reuse the project's supported-image rules.
+
 DATASET_DIR = Path("data/bottle")  # Root folder that contains the Bottle images.
-IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}  # File types counted as images.
 
 def count_images(folder: Path) -> int:
     """Return the number of supported image files inside a folder tree."""
     # Count supported image files in this folder and every folder below it.
-    return sum(
-        1 for path in folder.rglob("*")
-        if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
-    )
+    return len(image_paths(folder))
 
 if __name__ == "__main__":
     # Check each supplied split: training, labeled test, and defect masks.

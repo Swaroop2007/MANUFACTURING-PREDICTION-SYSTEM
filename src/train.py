@@ -23,6 +23,37 @@ ROOT = Path(__file__).resolve().parents[1]  # Locate the project root from this 
 DATA = ROOT / "data" / "bottle"  # Point to the included Bottle dataset.
 ARTIFACTS = ROOT / "artifacts"  # Store metrics and the local model here.
 RANDOM_STATE = 42  # Fix random splits and model randomness for repeatability.
+HOLDOUT_FRACTION = 0.70  # Reserve this share of labeled images for final evaluation.
+
+
+def load_test_examples() -> tuple[list[Path], list[int]]:
+    """Return test image paths and binary labels based on folder names."""
+    paths = []  # Store all labeled test image paths in stable category order.
+    labels = []  # Store 0 for good images and 1 for defective images.
+    test_dir = DATA / "test"  # Locate the labeled test folders.
+
+    for category_dir in sorted(path for path in test_dir.iterdir() if path.is_dir()):
+        label = 0 if category_dir.name.lower() == "good" else 1
+        category_paths = image_paths(category_dir)  # Collect images from this category.
+        paths.extend(category_paths)
+        labels.extend([label] * len(category_paths))
+
+    if len(set(labels)) != 2:
+        raise ValueError("Test folders must contain both good and defective images.")
+    return paths, labels
+
+
+def make_models() -> dict:
+    """Create the two anomaly detectors with the project's fixed settings."""
+    return {
+        "isolation_forest": IsolationForest(
+            n_estimators=200,
+            contamination="auto",
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
+        ),
+        "one_class_svm": OneClassSVM(kernel="rbf", gamma="scale", nu=0.05),
+    }
 
 
 def metrics(y_true: np.ndarray, y_pred: np.ndarray, scores=None) -> dict:
@@ -82,24 +113,14 @@ def main() -> None:
             f"Expected normal training images under {DATA / 'train' / 'good'}"
         )
 
-    # Gather labeled test images and encode good as 0, every defect as 1.
-    all_test_paths = []
-    all_labels = []
-    for category_dir in sorted(
-        path for path in (DATA / "test").iterdir() if path.is_dir()
-    ):
-        label = 0 if category_dir.name.lower() == "good" else 1
-        for path in image_paths(category_dir):
-            all_test_paths.append(path)
-            all_labels.append(label)
-    if len(set(all_labels)) != 2:
-        raise ValueError("Test folders must contain both good and defective images.")
+    # Gather paths and binary labels from the named test category folders.
+    all_test_paths, all_labels = load_test_examples()
 
     # Keep validation and holdout stratified so both retain the class proportions.
     val_paths, holdout_paths, y_val, y_holdout = train_test_split(
         all_test_paths,
         all_labels,
-        test_size=0.70,
+        test_size=HOLDOUT_FRACTION,
         random_state=RANDOM_STATE,
         stratify=all_labels,
     )
@@ -124,15 +145,7 @@ def main() -> None:
     x_holdout_scaled = scaler.transform(x_holdout)
 
     # Define two models that learn a boundary around normal training examples.
-    candidates = {
-        "isolation_forest": IsolationForest(
-            n_estimators=200,
-            contamination="auto",
-            random_state=RANDOM_STATE,
-            n_jobs=-1,
-        ),
-        "one_class_svm": OneClassSVM(kernel="rbf", gamma="scale", nu=0.05),
-    }
+    candidates = make_models()  # Create both models with the same saved settings.
 
     # Create an output structure that records the split design and methods.
     records = {

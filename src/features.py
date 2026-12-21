@@ -12,6 +12,28 @@ FEATURE_GROUPS = {
     "Edge and texture statistics": slice(1840, 1844),  # Four image-gradient summaries.
 }
 
+GRAY_PIXEL_SIZE = (32, 32)  # Compact grayscale thumbnail dimensions.
+RGB_PIXEL_SIZE = (16, 16)  # Compact color thumbnail dimensions.
+SUMMARY_SIZE = (64, 64)  # Shared size used for histograms and texture summaries.
+
+
+def _resize_array(image: Image.Image, size: tuple[int, int]) -> np.ndarray:
+    """Resize an image and return pixel values between zero and one."""
+    resized = image.resize(size, Image.Resampling.LANCZOS)  # Smoothly resize the image.
+    return np.asarray(resized, dtype=np.float32) / 255.0  # Convert bytes to normalized numbers.
+
+
+def _resize_flat_pixels(image: Image.Image, size: tuple[int, int]) -> np.ndarray:
+    """Return a flattened, normalized thumbnail as one feature group."""
+    pixels = _resize_array(image, size)  # Reuse the shared resize and normalization steps.
+    return pixels.reshape(-1)  # Flatten rows and columns into one vector.
+
+
+def _histogram(values: np.ndarray, bins: int) -> np.ndarray:
+    """Summarize normalized pixel values with a fixed-width histogram."""
+    counts = np.histogram(values, bins=bins, range=(0, 1), density=True)[0]
+    return counts.astype(np.float32)  # Match the rest of the feature vector's data type.
+
 
 def image_features(image: Image.Image) -> np.ndarray:
     """Create a fixed-size feature vector for one bottle image."""
@@ -19,46 +41,33 @@ def image_features(image: Image.Image) -> np.ndarray:
     gray = rgb.convert("L")  # Create a grayscale view for shape and brightness cues.
 
     # Shrink grayscale pixels to a compact representation of overall bottle appearance.
-    gray_pixels = (
-        np.asarray(gray.resize((32, 32), Image.Resampling.LANCZOS), dtype=np.float32)
-        .reshape(-1) / 255.0
-    )
+    gray_pixels = _resize_flat_pixels(gray, GRAY_PIXEL_SIZE)
     # Keep a small color thumbnail so coarse tint and color placement are represented.
-    rgb_pixels = (
-        np.asarray(rgb.resize((16, 16), Image.Resampling.LANCZOS), dtype=np.float32)
-        .reshape(-1) / 255.0
-    )
+    rgb_pixels = _resize_flat_pixels(rgb, RGB_PIXEL_SIZE)
 
     # Use a medium gray image for histograms and gradient calculations.
-    gray_array = np.asarray(
-        gray.resize((64, 64), Image.Resampling.LANCZOS), dtype=np.float32
-    ) / 255.0
+    gray_array = _resize_array(gray, SUMMARY_SIZE)
     # Use a matching RGB image for color-distribution summaries.
-    rgb_array = np.asarray(
-        rgb.resize((64, 64), Image.Resampling.LANCZOS), dtype=np.float32
-    ) / 255.0
+    rgb_array = _resize_array(rgb, SUMMARY_SIZE)
 
     # Summarize grayscale brightness with sixteen normalized histogram bins.
-    histograms = [
-        np.histogram(gray_array, bins=16, range=(0, 1), density=True)[0]
-    ]
+    histograms = [_histogram(gray_array, bins=16)]
     for channel in range(3):
         # Add an eight-bin color histogram for each red, green, and blue channel.
-        histograms.append(
-            np.histogram(
-                rgb_array[:, :, channel], bins=8, range=(0, 1), density=True
-            )[0]
-        )
+        channel_pixels = rgb_array[:, :, channel]
+        histograms.append(_histogram(channel_pixels, bins=8))
 
     # Join histogram, per-channel mean/spread, and grayscale mean/spread into one group.
+    histogram_features = np.concatenate(histograms)
+    channel_means = rgb_array.mean(axis=(0, 1))
+    channel_spreads = rgb_array.std(axis=(0, 1))
+    gray_summary = np.asarray([gray_array.mean(), gray_array.std()], dtype=np.float32)
     intensity_stats = np.concatenate(
         [
-            np.concatenate(
-                [np.asarray(histogram, dtype=np.float32) for histogram in histograms]
-            ),
-            rgb_array.mean(axis=(0, 1)),
-            rgb_array.std(axis=(0, 1)),
-            np.asarray([gray_array.mean(), gray_array.std()], dtype=np.float32),
+            histogram_features,
+            channel_means,
+            channel_spreads,
+            gray_summary,
         ]
     )
 
@@ -71,6 +80,7 @@ def image_features(image: Image.Image) -> np.ndarray:
     )
 
     # Combine all feature groups and use a consistent 32-bit numeric type.
+    # Combine the four groups in the same order recorded in FEATURE_GROUPS.
     vector = np.concatenate(
         [gray_pixels, rgb_pixels, intensity_stats, texture_stats]
     ).astype(np.float32)

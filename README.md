@@ -44,6 +44,14 @@ The 209 normal training images are used to fit the models. The labeled images in
 
 Because the dataset has a small test set, include split sizes and limitations when presenting results. Do not claim performance on real production-line images.
 
+## Code map
+
+- `src/features.py` turns an image into a fixed-length feature vector. Small helpers handle resizing and histograms.
+- `src/train.py` loads folders, makes the validation/holdout split, scales features, compares models, and saves results.
+- `src/eda.py` checks image files and writes the data-quality reports.
+- `app.py` keeps the same Streamlit screen and calls small helpers for scoring and the reference-image comparison.
+- `check_dataset.py` prints image counts by split and category.
+
 ## Setup (Windows PowerShell)
 
 From the project folder:

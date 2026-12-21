@@ -13,6 +13,46 @@ ROOT = Path(__file__).resolve().parent  # Locate the project folder from this sc
 MODEL_PATH = ROOT / "artifacts" / "best_model.joblib"  # Path to the trained model bundle.
 METRICS_PATH = ROOT / "artifacts" / "metrics.json"  # Path to the saved evaluation results.
 
+
+def load_metrics(path: Path) -> dict:
+    """Read saved evaluation results, or return an empty dictionary."""
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def score_image(image: Image.Image, bundle: dict) -> tuple[np.ndarray, float, float, bool]:
+    """Apply the saved preprocessing and model to one uploaded image."""
+    features = image_features(image).reshape(1, -1)
+    scaled_features = bundle["scaler"].transform(features)
+    anomaly_score = float(-bundle["estimator"].decision_function(scaled_features)[0])
+    threshold = float(bundle["threshold"])
+    is_defective = anomaly_score >= threshold
+    return scaled_features, anomaly_score, threshold, is_defective
+
+
+def make_reference_visuals(
+    image: Image.Image, scaled_features: np.ndarray, bundle: dict
+) -> tuple[Image.Image, np.ndarray] | None:
+    """Build the nearest-normal example and pixel-difference image when available."""
+    training_features = bundle["train_scaled"]
+    nearest_index = int(
+        np.argmin(np.linalg.norm(training_features - scaled_features, axis=1))
+    )
+    reference_path = ROOT / bundle["train_reference_paths"][nearest_index]
+    if not reference_path.exists():
+        return None
+
+    with Image.open(reference_path) as source:
+        reference = source.convert("RGB").resize((256, 256))
+    current = image.resize((256, 256))
+    difference = np.abs(
+        np.asarray(current, dtype=np.float32)
+        - np.asarray(reference, dtype=np.float32)
+    ).mean(axis=2).astype(np.uint8)
+    return reference, difference
+
+
 st.set_page_config(page_title="Bottle Defect Screening", page_icon="🧪", layout="wide")  # Configure the page before rendering widgets.
 st.title("Manufacturing Quality Prediction System")  # Show the project name at the top.
 st.caption("MVTec AD Bottle image-level defect-screening prototype")  # State the demo scope.
@@ -25,11 +65,7 @@ if not MODEL_PATH.exists():
 # Restore the selected model and its preprocessing information from disk.
 bundle = joblib.load(MODEL_PATH)
 # Read evaluation results when available so the demo can show holdout metrics.
-metrics_data = (
-    json.loads(METRICS_PATH.read_text(encoding="utf-8"))
-    if METRICS_PATH.exists()
-    else {}
-)
+metrics_data = load_metrics(METRICS_PATH)
 # Provide the image-upload control and restrict it to supported image formats.
 uploaded = st.file_uploader(
     "Choose a bottle image", type=["png", "jpg", "jpeg", "bmp", "tif", "tiff"]
@@ -38,13 +74,8 @@ uploaded = st.file_uploader(
 if uploaded is not None:
     # Decode the upload and normalize its color channels.
     image = Image.open(BytesIO(uploaded.getvalue())).convert("RGB")
-    # Create the same feature row and apply the scaler fitted on training images.
-    vector = image_features(image).reshape(1, -1)
-    scaled = bundle["scaler"].transform(vector)
-    # Convert the estimator's decision score into an anomaly score.
-    anomaly_score = float(-bundle["estimator"].decision_function(scaled)[0])
-    threshold = float(bundle["threshold"])  # Reuse the threshold selected during validation.
-    defective = anomaly_score >= threshold  # Flag images whose score reaches the threshold.
+    # Apply the saved feature scaler and detector to get a thresholded prediction.
+    scaled, anomaly_score, threshold, defective = score_image(image, bundle)
 
     # Arrange the uploaded image and prediction information side by side.
     left, right = st.columns(2)
@@ -59,21 +90,10 @@ if uploaded is not None:
         st.metric("Decision threshold", f"{threshold:.4f}")
         st.caption(f"Model: {bundle['model_name'].replace('_', ' ').title()}")
 
-    # Compare the upload with saved normal-training feature vectors.
-    train_scaled = bundle["train_scaled"]
-    # Find the training vector with the smallest Euclidean distance to the upload.
-    nearest_index = int(np.argmin(np.linalg.norm(train_scaled - scaled, axis=1)))
-    reference_path = ROOT / bundle["train_reference_paths"][nearest_index]
-    # Show the visual reference only when the stored file is available locally.
-    if reference_path.exists():
-        with Image.open(reference_path) as source:
-            reference = source.convert("RGB").resize((256, 256))
-        current = image.resize((256, 256))
-        # Build a simple pixel-by-pixel difference image for visual inspection.
-        difference = np.abs(
-            np.asarray(current, dtype=np.float32)
-            - np.asarray(reference, dtype=np.float32)
-        ).mean(axis=2).astype(np.uint8)
+    # Find the closest normal training example and its visual difference map.
+    comparison = make_reference_visuals(image, scaled, bundle)
+    if comparison is not None:
+        reference, difference = comparison
         st.subheader("Reference comparison")
         ref_col, diff_col = st.columns(2)
         with ref_col:
