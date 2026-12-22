@@ -116,7 +116,8 @@ if uploaded is not None:
 
     # Summarize how far each feature group is from the normal training mean.
     st.subheader("Feature deviation cues")
-    train_mean = train_scaled.mean(axis=0)
+    training_features = bundle["train_scaled"]
+    train_mean = training_features.mean(axis=0)
     z_deviation = np.abs(scaled[0] - train_mean)
     names = list(FEATURE_GROUPS)
     values = [
