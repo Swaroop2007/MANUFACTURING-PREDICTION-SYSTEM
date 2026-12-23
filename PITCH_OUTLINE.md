@@ -18,10 +18,10 @@ Show the holdout comparison: baseline macro F1 0.433, Isolation Forest 0.518, On
 
 ## 3:10-4:10 - Live demo
 
-1. Start the app with `streamlit run app.py`.
-2. Upload one known good bottle image and show its score, threshold, nearest normal example, and feature-deviation cues.
-3. Upload one known defective image and show the same output.
-4. Explain that the visual comparison is illustrative and each output needs human review.
+1. Start the desktop checker with `python predict_image.py`.
+2. Choose one known good bottle image in the file picker and explain its prediction, score, and threshold.
+3. Run the checker again with one known defective image and compare the result.
+4. Explain that this is a screening aid and a person must review each result.
 
 ## 4:10-5:00 - Impact, limitations, next step
 

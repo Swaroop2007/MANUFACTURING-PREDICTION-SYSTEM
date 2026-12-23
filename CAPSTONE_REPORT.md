@@ -51,7 +51,7 @@ Cost per missed defect, cost per unnecessary review, production prevalence, and 
 
 ## 7. MVP and explainability
 
-The Streamlit app loads the saved model, accepts a bottle image, displays the good/defective screening decision, anomaly score and threshold, closest normal training example, and a simple pixel-difference view. Feature-deviation bars summarize broad departures from training-good feature ranges. These are inspection aids, not causal explanations.
+The local Python image-picker program loads the saved model, lets the user choose a bottle image, and displays the screening decision, anomaly score, and threshold. The evaluation report also gives feature-deviation summaries by holdout label. These summaries are descriptive, not causal explanations.
 
 Across the holdout, mean absolute scaled deviations for good versus defective images were: grayscale appearance 0.704 versus 1.518; RGB appearance 0.722 versus 1.611; color/intensity statistics 1.026 versus 1.290; edge/texture statistics 0.751 versus 2.322. This descriptive comparison suggests the defects in this sample differ most in edge/texture and pixel appearance. It is not causal feature importance and should be checked on more representative images.
 

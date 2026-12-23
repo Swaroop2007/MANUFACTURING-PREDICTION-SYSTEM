@@ -49,7 +49,7 @@ Because the dataset has a small test set, include split sizes and limitations wh
 - `src/features.py` turns an image into a fixed-length feature vector. Small helpers handle resizing and histograms.
 - `src/train.py` loads folders, makes the validation/holdout split, scales features, compares models, and saves results.
 - `src/eda.py` checks image files, records category counts, and writes the data-quality reports.
-- `app.py` keeps the same Streamlit screen and calls small helpers for scoring and the reference-image comparison.
+- `predict_image.py` opens a Windows file picker, scores one chosen image, and shows the result in a message box and terminal.
 
 ## Setup (Windows PowerShell)
 
@@ -62,10 +62,10 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install --no-deps -e .
 python -m src.train
-streamlit run app.py
+python predict_image.py
 ```
 
-The first training run creates `artifacts/metrics.json` and `artifacts/best_model.joblib`. The model file is local and is not committed. Run training before launching the demo. The full installed environment is pinned in `requirements.txt`; top-level project metadata and direct dependencies are also listed in `pyproject.toml`.
+The first training run creates `artifacts/metrics.json` and `artifacts/best_model.joblib`. The model file is local and is not committed. Run training before starting `predict_image.py`. The required packages are listed in `requirements.txt` and `pyproject.toml`. The image picker uses Python's built-in Tkinter library.
 
 ## Models and baseline
 
@@ -114,7 +114,7 @@ Some project code and documentation were prepared with AI assistance. Each team 
 
 This is a small public benchmark, not a representative production sample. Defect prevalence in the test folders may differ from production. A false negative can allow a defective bottle through; a false positive can trigger unnecessary manual inspection. Agree acceptable costs and operating thresholds with the mentor. Human review is required; do not use this prototype as an autonomous quality-control decision.
 
-The demo shows the uploaded image, anomaly score, threshold, closest normal training example, and broad feature-deviation cues. The evaluation report also summarizes feature deviations for good versus defective holdout images. These cues help inspect a result but are not causal explanations. Lighting, camera position, and background changes may affect predictions.
+The Python image-picker program shows the prediction, anomaly score, and threshold for one selected image. The evaluation report summarizes feature deviations for good versus defective holdout images. These summaries are descriptive, not causal explanations. Lighting, camera position, and background changes may affect predictions.
 
 ## Data quality report
 
@@ -130,7 +130,7 @@ The editable six-slide pitch deck is in `presentation/THE_DEBUGGERS_Bottle_Defec
 - [x] Data source, license, data-quality notes, and EDA
 - [x] Baseline and two models compared on the same split
 - [x] Holdout metrics and confusion matrix recorded
-- [x] Local demo implemented and started from the saved model; rehearse before submission
+- [ ] Run the local Python image picker using the saved model and rehearse the demo
 - [x] Model card and limitations documented
 - [ ] Five-minute pitch and live demo rehearsed
 - [ ] Dataset and trained binary model kept out of Git
